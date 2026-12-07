@@ -1,0 +1,605 @@
+
+pcall(function() game:GetService("StarterGui"):SetCore("SendNotification",{Title="FHZINXX HUB",Text="Iniciando...",Duration=4}) end)
+if not game:IsLoaded() then game.Loaded:Wait() end
+local P,RS,UIS,WS=game:GetService("Players"),game:GetService("RunService"),game:GetService("UserInputService"),game:GetService("Workspace")
+local VIM=game:GetService("VirtualInputManager")
+local TPS,HTS=game:GetService("TeleportService"),game:GetService("HttpService")
+local LP=P.LocalPlayer
+local G=(getgenv and getgenv()) or _G
+if G.MilkMini then pcall(G.MilkMini) end
+local function gp() local o,h=pcall(function() return gethui() end) return o and h or LP:WaitForChild("PlayerGui") end
+local RMIR={"https://sirius.menu/rayfield","https://raw.githubusercontent.com/SiriusSoftwareLtd/Rayfield/main/source.lua"}
+local R,lastErr
+for _,u in ipairs(RMIR) do
+ local ok,res=pcall(function()
+  local src=game:HttpGet(u)
+  if type(src)~="string" or #src<1000 then error("resposta vazia de "..u) end
+  local fn,cerr=loadstring(src)
+  if not fn then error("loadstring falhou: "..tostring(cerr)) end
+  return fn()
+ end)
+ if ok and type(res)=="table" then R=res break end
+ lastErr=tostring(res)
+end
+if not R then
+ pcall(function()
+  local g=Instance.new("ScreenGui") g.Name="FHZINXXError" g.ResetOnSpawn=false g.DisplayOrder=999 g.Parent=gp()
+  local t=Instance.new("TextLabel",g)
+  t.Size=UDim2.new(.9,0,.4,0) t.Position=UDim2.fromScale(.05,.1)
+  t.BackgroundColor3=Color3.fromRGB(20,20,24) t.TextColor3=Color3.fromRGB(255,120,120)
+  t.TextWrapped=true t.TextSize=14 t.Font=Enum.Font.Code
+  t.Text="FHZINXX HUB nao carregou o Rayfield.\nSem internet ou o Delta bloqueou o link.\n"..tostring(lastErr)
+  task.delay(60,function() g:Destroy() end)
+ end)
+ return
+end
+
+local S={fov=150,sm=35,part="Head",spd=50,fs=60,nm=true,fps=false,spec=false}
+local K={}
+local kill
+local function C(c) K[#K+1]=c return c end
+local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
+local function root(c) return c and (c:FindFirstChild("HumanoidRootPart") or c.PrimaryPart) end
+local gui=Instance.new("ScreenGui") gui.Name="MilkMini" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.Parent=gp()
+local fold=Instance.new("Folder") fold.Parent=gp()
+
+-- AIMBOT
+local ring=Instance.new("Frame",gui) ring.AnchorPoint=Vector2.new(.5,.5) ring.Position=UDim2.fromScale(.5,.5) ring.BackgroundTransparency=1 ring.Visible=false
+Instance.new("UICorner",ring).CornerRadius=UDim.new(1,0)
+local st=Instance.new("UIStroke",ring) st.Color=Color3.fromRGB(255,255,255) st.Thickness=1.5
+pcall(function() RS:UnbindFromRenderStep("MilkAim") end)
+RS:BindToRenderStep("MilkAim",Enum.RenderPriority.Camera.Value+1,function() pcall(function()
+ ring.Visible=S.aim ring.Size=UDim2.fromOffset(S.fov*2,S.fov*2)
+ local cam=WS.CurrentCamera if not S.aim or not cam then return end
+ local mid,best,bd=cam.ViewportSize/2,nil,S.fov
+ for _,p in ipairs(P:GetPlayers()) do
+  local c=p.Character local h,pt=hum(c),c and c:FindFirstChild(S.part)
+  if p~=LP and h and pt and h.Health>0 and (not LP.Team or p.Team~=LP.Team) then
+   local v,on=cam:WorldToViewportPoint(pt.Position)
+   if on then local d=(Vector2.new(v.X,v.Y)-mid).Magnitude if d<bd then best,bd=pt,d end end
+  end
+ end
+ if best then cam.CFrame=cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position,best.Position),math.clamp(S.sm/100,.02,1)) end
+end) end)
+
+-- ESP
+local function scan(c)
+ if c then for _,t in ipairs(c:GetChildren()) do
+  if t:IsA("Tool") then
+   local n=t.Name:lower()
+   if n:find("knife") then return "m",t.Name elseif n:find("gun") then return "s",t.Name end
+  end
+ end end
+end
+local function role(p)
+ local a,b=scan(p.Character)
+ if a then return a,b end
+ return scan(p:FindFirstChildOfClass("Backpack"))
+end
+local E={}
+local RC={}
+local function clr(p) local o=E[p] if o then pcall(function() o[1]:Destroy() o[2]:Destroy() end) E[p]=nil end end
+task.spawn(function() while gui.Parent do pcall(function()
+ local mr=root(LP.Character)
+ for _,p in ipairs(P:GetPlayers()) do if p~=LP then
+  local c=p.Character local h,hd,r=hum(c),c and c:FindFirstChild("Head"),root(c)
+  local rl,tn
+  if S.role then rl,tn=role(p) end
+  local rc=RC[p]
+  if rc and rc[1]==rl then rc[2]=rc[2]+1 else RC[p]={rl,1} end
+  if RC[p][2]<2 then rl,tn=nil,nil end
+  if (S.esp or rl) and h and hd and r and h.Health>0 then
+   local o=E[p]
+   if o and o[3]~=c then clr(p) o=nil end
+   if not o then
+    local hl=Instance.new("Highlight") hl.Adornee=c hl.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop hl.FillTransparency=.5 hl.Parent=fold
+    local bb=Instance.new("BillboardGui") bb.Adornee=hd bb.AlwaysOnTop=true bb.Size=UDim2.fromOffset(200,52) bb.StudsOffset=Vector3.new(0,2.5,0) bb.Parent=fold
+    local t=Instance.new("TextLabel",bb) t.Size=UDim2.fromScale(1,1) t.BackgroundTransparency=1 t.Font=Enum.Font.GothamBold t.TextSize=13 t.TextStrokeTransparency=.3
+    o={hl,bb,c,t} E[p]=o
+   end
+   local col=rl=="m" and Color3.fromRGB(255,40,40) or rl=="s" and Color3.fromRGB(90,170,255) or ((LP.Team and p.Team==LP.Team) and Color3.fromRGB(70,255,130) or Color3.fromRGB(255,255,255))
+   o[1].FillColor=col o[4].TextColor3=col
+   o[4].Text=(rl and (rl=="m" and "ASSASSINO" or "XERIFE").." ["..tostring(tn).."]\n" or "")..(S.nm and p.Name.."\n" or "")..(mr and math.floor((mr.Position-r.Position).Magnitude) or 0).."m | HP "..math.floor(h.Health)
+  else clr(p) end
+ end end
+end) task.wait(.2) end end)
+
+-- VOO
+local ctl
+task.spawn(function() pcall(function() ctl=require(LP:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls() end) end)
+local vel,pos,FT,tk,ac,ln=Vector3.new(),nil,nil,{},nil,0
+local rp=RaycastParams.new() rp.FilterType=Enum.RaycastFilterType.Exclude
+local function ld(an,id)
+ local a=Instance.new("Animation") a.AnimationId=id
+ local t=an:LoadAnimation(a) t.Priority=Enum.AnimationPriority.Action4 t.Looped=true
+ return t
+end
+local function setup(c,h)
+ for _,t in pairs(tk) do pcall(function() t:Stop(.1) end) end
+ ac,tk=c,{}
+ local an=h:FindFirstChildOfClass("Animator") if not an then return end
+ local o,id=pcall(function() return c.Animate.idle.Animation1.AnimationId end)
+ local r15=h.RigType==Enum.HumanoidRigType.R15
+ tk.d=ld(an,o and id or (r15 and "rbxassetid://507766388" or "rbxassetid://180435571"))
+ if r15 then tk.i=ld(an,"rbxassetid://616006778") end
+end
+local function unfly()
+ for _,t in pairs(tk) do pcall(function() t:Stop(.15) end) end
+ tk,ac,vel,pos,ln={},nil,Vector3.new(),nil,0
+ local h,r=hum(LP.Character),root(LP.Character)
+ if h then h.AutoRotate=true end
+ if r then r.AssemblyLinearVelocity=Vector3.new() end
+end
+C(RS.Heartbeat:Connect(function(dt) pcall(function()
+ local c=LP.Character local h,r,cam=hum(c),root(c),WS.CurrentCamera
+ if not(h and r and cam) then return end
+ if S.sp and not S.fly and h.WalkSpeed~=S.spd then h.WalkSpeed=S.spd end
+ if not S.fly then
+  pos=nil
+  local v=r.AssemblyLinearVelocity
+  if v.Y<-35 then r.AssemblyLinearVelocity=Vector3.new(v.X,-35,v.Z) end
+  return
+ end
+ if h.Health<=0 then return end
+ pos=pos or r.Position
+ if (r.Position-pos).Magnitude>20 then pos=nil pcall(function() FT:Set(false) end) return end
+ h.AutoRotate=false
+ if ac~=c then setup(c,h) end
+ local w="d"
+ if tk.i and tk.i.Length>0 then w="i" end
+ for k,t in pairs(tk) do
+  if k==w then if not t.IsPlaying then t:Play(.25) end elseif t.IsPlaying then t:Stop(.25) end
+ end
+ local tgt=S.ride and S.sel and P:FindFirstChild(S.sel)
+ local tr=tgt and root(tgt.Character)
+ if tr then
+  local cfr=tr.CFrame*CFrame.new(0,1,1.4)
+  pos=cfr.Position vel=Vector3.new()
+  r.AssemblyLinearVelocity=Vector3.new() r.AssemblyAngularVelocity=Vector3.new()
+  r.CFrame=cfr
+  return
+ end
+ local m=Vector3.new()
+ if ctl then local o,v=pcall(function() return ctl:GetMoveVector() end) if o then m=v end
+ else m=cam.CFrame:VectorToObjectSpace(h.MoveDirection) end
+ local cf=cam.CFrame
+ local d=cf.RightVector*m.X+cf.LookVector*(-m.Z)
+ if d.Magnitude>1 then d=d.Unit end
+ vel=vel:Lerp(d*S.fs,math.clamp(dt*7,0,1))
+ local np=pos+vel*dt
+ if vel.Y<0 then
+  rp.FilterDescendantsInstances={c}
+  local hit=WS:Raycast(np+Vector3.new(0,2,0),Vector3.new(0,-14,0),rp)
+  if hit then
+   local mn=hit.Position.Y+(h.HipHeight>0 and h.HipHeight or 2)+r.Size.Y/2
+   if np.Y<mn then np=Vector3.new(np.X,mn,np.Z) end
+  end
+ end
+ pos=np
+ r.AssemblyLinearVelocity=Vector3.new() r.AssemblyAngularVelocity=Vector3.new()
+ local fl=Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)
+ fl=fl.Magnitude>.01 and fl.Unit or Vector3.new(0,0,-1)
+ local tg=math.clamp(vel:Dot(fl)/S.fs,-.4,1)*math.rad(60)
+ ln=ln+(tg-ln)*math.clamp(dt*6,0,1)
+ r.CFrame=CFrame.new(np)*CFrame.Angles(0,math.atan2(-cf.LookVector.X,-cf.LookVector.Z),0)*CFrame.Angles(-ln,0,0)
+end) end))
+
+-- NOCLIP / PULO INFINITO
+local collisionSaved={}
+local function restoreCollision()
+ for part,old in pairs(collisionSaved) do
+  if part and part.Parent then
+   pcall(function() part.CanCollide=old end)
+  end
+ end
+ table.clear(collisionSaved)
+end
+C(RS.Stepped:Connect(function()
+ local active=S.nc or S.fly
+ local c=LP.Character
+ if active and c then
+  for _,v in ipairs(c:GetDescendants()) do
+   if v:IsA("BasePart") then
+    if collisionSaved[v]==nil then collisionSaved[v]=v.CanCollide end
+    v.CanCollide=false
+   end
+  end
+ else restoreCollision() end
+end))
+C(UIS.JumpRequest:Connect(function()
+ local h=hum(LP.Character)
+ if S.ij and h and not S.fly then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+end))
+
+-- TROCAR DE SERVIDOR
+local function httpGet(url)
+ local fns={}
+ if request then fns[#fns+1]=function() return request({Url=url,Method="GET"}).Body end end
+ if http_request then fns[#fns+1]=function() return http_request({Url=url,Method="GET"}).Body end end
+ if syn and syn.request then fns[#fns+1]=function() return syn.request({Url=url,Method="GET"}).Body end end
+ fns[#fns+1]=function() return game:HttpGet(url) end
+ local lastErr="sem funcao de http"
+ for _,fn in ipairs(fns) do
+  local ok,res=pcall(fn)
+  if ok and type(res)=="string" and #res>0 then return res end
+  lastErr=tostring(res)
+ end
+ return nil,lastErr
+end
+local function hop()
+ local pid=game.PlaceId
+ local url="https://games.roblox.com/v1/games/"..pid.."/servers/Public?sortOrder=Asc&limit=100"
+ local body,err=httpGet(url)
+ if not body then
+  R:Notify({Title="FHZINXX HUB",Content="Erro ao buscar servidores: "..tostring(err),Duration=6})
+  return
+ end
+ local okj,data=pcall(function() return HTS:JSONDecode(body) end)
+ if not okj or not data or not data.data then
+  R:Notify({Title="FHZINXX HUB",Content="Resposta invalida: "..tostring(body):sub(1,120),Duration=6})
+  return
+ end
+ local opts={}
+ for _,s in ipairs(data.data) do
+  if s.id~=game.JobId and s.playing<s.maxPlayers then opts[#opts+1]=s.id end
+ end
+ if #opts==0 then
+  R:Notify({Title="FHZINXX HUB",Content="Nenhum outro servidor disponivel agora.",Duration=3})
+  return
+ end
+ local pick=opts[math.random(1,#opts)]
+ R:Notify({Title="FHZINXX HUB",Content="Trocando de servidor...",Duration=2.5})
+ local ok,err=pcall(function() TPS:TeleportToPlaceInstance(pid,pick,LP) end)
+ if not ok then
+  R:Notify({Title="FHZINXX HUB",Content="Erro ao teleportar: "..tostring(err),Duration=6})
+  return
+ end
+ task.delay(4,function()
+  if LP.Character and LP.Character.Parent then
+   R:Notify({Title="FHZINXX HUB",Content="O Delta nao executou o teleporte. Essa funcao pode nao ser suportada nele.",Duration=6})
+   local ok2,err2=pcall(function() TPS:Teleport(pid,LP) end)
+   if not ok2 then
+    R:Notify({Title="FHZINXX HUB",Content="Teleport comum tambem falhou: "..tostring(err2),Duration=6})
+   end
+  end
+ end)
+end
+pcall(function()
+ C(TPS.TeleportInitFailed:Connect(function(_,res,msg)
+  R:Notify({Title="FHZINXX HUB",Content="Teleporte falhou: "..tostring(res).." "..tostring(msg),Duration=6})
+ end))
+end)
+
+-- ANTI-LAG / FPS BOOST
+local LGT=game:GetService("Lighting")
+local saved={}
+local qualitySaved
+local qualityHasSaved=false
+local function saveProp(obj,prop,value)
+ local ok,old=pcall(function() return obj[prop] end)
+ if ok then
+  saved[#saved+1]={obj,prop,old}
+  pcall(function() obj[prop]=value end)
+ end
+end
+local function setFPS(on)
+ if on then
+  pcall(function()
+   local gs=UserSettings():GetService("UserGameSettings")
+   qualitySaved=gs.SavedQualityLevel
+   qualityHasSaved=true
+   gs.SavedQualityLevel=Enum.SavedQualitySetting.QualityLevel1
+  end)
+  for _,e in ipairs(LGT:GetDescendants()) do
+   if e:IsA("PostEffect") then
+    saveProp(e,"Enabled",false)
+   elseif e:IsA("Sky") then
+    saveProp(e,"CelestialBodiesShown",false)
+    saveProp(e,"StarCount",0)
+   elseif e:IsA("Atmosphere") then
+    saveProp(e,"Density",0)
+    saveProp(e,"Haze",0)
+    saveProp(e,"Glare",0)
+   end
+  end
+  for _,e in ipairs(WS:GetDescendants()) do
+   if e:IsA("ParticleEmitter") or e:IsA("Trail") or e:IsA("Smoke") or e:IsA("Fire") or e:IsA("Sparkles") then
+    saveProp(e,"Enabled",false)
+   end
+  end
+  pcall(function()
+   saveProp(WS.Terrain,"WaterWaveSize",0)
+   saveProp(WS.Terrain,"Decoration",false)
+  end)
+ else
+  for i=#saved,1,-1 do
+   local s=saved[i]
+   pcall(function() s[1][s[2]]=s[3] end)
+  end
+  saved={}
+  if qualityHasSaved then
+   pcall(function()
+    local gs=UserSettings():GetService("UserGameSettings")
+    gs.SavedQualityLevel=qualitySaved
+   end)
+  end
+  qualitySaved=nil
+  qualityHasSaved=false
+ end
+end
+
+-- ESPECTAR JOGADOR (SEM CABELO E ACESSORIOS)
+local specConn
+local specHidden={}
+local specCharacter
+local function restoreSpecAccessories()
+ for obj,values in pairs(specHidden) do
+  if obj and obj.Parent then
+   pcall(function()
+    if obj:IsA("BasePart") then
+     obj.LocalTransparencyModifier=values
+    elseif obj:IsA("Decal") or obj:IsA("Texture") then
+     obj.Transparency=values
+    end
+   end)
+  end
+ end
+ specHidden={}
+ specCharacter=nil
+end
+local function hideSpecAccessories(c)
+ if specCharacter~=c then
+  restoreSpecAccessories()
+  specCharacter=c
+ end
+ if not c then return end
+ for _,obj in ipairs(c:GetDescendants()) do
+  local accessory=obj:FindFirstAncestorOfClass("Accessory")
+  if accessory and (obj:IsA("BasePart") or obj:IsA("Decal") or obj:IsA("Texture")) and specHidden[obj]==nil then
+   pcall(function()
+    if obj:IsA("BasePart") then
+     specHidden[obj]=obj.LocalTransparencyModifier
+     obj.LocalTransparencyModifier=1
+    else
+     specHidden[obj]=obj.Transparency
+     obj.Transparency=1
+    end
+   end)
+  end
+ end
+end
+local function stopSpectate()
+ if specConn then specConn:Disconnect() specConn=nil end
+ restoreSpecAccessories()
+ local cam=WS.CurrentCamera
+ cam.CameraType=Enum.CameraType.Custom
+ local h=hum(LP.Character)
+ if h then cam.CameraSubject=h end
+end
+local function setSpectate(on,name)
+ local cam=WS.CurrentCamera
+ if specConn then specConn:Disconnect() specConn=nil end
+ if not on then stopSpectate() return end
+ restoreSpecAccessories()
+ local tp=name and P:FindFirstChild(name)
+ if not tp then R:Notify({Title="FHZINXX HUB",Content="Jogador indisponivel.",Duration=3}) return end
+ cam.CameraType=Enum.CameraType.Scriptable
+ specConn=C(RS.RenderStepped:Connect(function()
+  local c=tp.Character
+  local hd=c and c:FindFirstChild("Head")
+  if not hd then
+   restoreSpecAccessories()
+   return
+  end
+  hideSpecAccessories(c)
+  cam.CFrame=hd.CFrame*CFrame.new(0,0,-0.1)
+ end))
+end
+
+-- ANTI-AFK
+task.spawn(function() while gui.Parent do
+ if S.afk then
+  pcall(function()
+   VIM:SendKeyEvent(true,Enum.KeyCode.Space,false,game)
+   task.wait(.1)
+   VIM:SendKeyEvent(false,Enum.KeyCode.Space,false,game)
+  end)
+ end
+ task.wait(60)
+end end)
+
+-- TELEPORTE
+local function names()
+ local t={}
+ local f=S.filter and S.filter~="" and S.filter:lower() or nil
+ for _,p in ipairs(P:GetPlayers()) do
+  if p~=LP and (not f or p.Name:lower():find(f,1,true)) then t[#t+1]=p.Name end
+ end
+ table.sort(t)
+ if #t==0 then t[1]="(nenhum)" end
+ return t
+end
+local dd
+local function refresh()
+ local n=names()
+ if n[1]=="(nenhum)" then
+  S.sel=nil
+ elseif not(S.sel and table.find(n,S.sel)) then
+  S.sel=n[1]
+ end
+ if dd then
+  pcall(function()
+   dd:Refresh(n)
+   dd:Set({S.sel or "(nenhum)"})
+  end)
+ end
+end
+C(P.PlayerAdded:Connect(function() task.delay(.5,refresh) end))
+C(P.PlayerRemoving:Connect(function(p) clr(p) task.delay(.5,refresh) end))
+
+-- INTERFACE
+local TH={
+ TextColor=Color3.fromRGB(240,240,240),Background=Color3.fromRGB(8,8,8),Topbar=Color3.fromRGB(14,14,14),Shadow=Color3.fromRGB(0,0,0),
+ NotificationBackground=Color3.fromRGB(14,14,14),NotificationActionsBackground=Color3.fromRGB(230,230,230),
+ TabBackground=Color3.fromRGB(20,20,20),TabStroke=Color3.fromRGB(45,45,45),TabBackgroundSelected=Color3.fromRGB(235,235,235),
+ TabTextColor=Color3.fromRGB(160,160,160),SelectedTabTextColor=Color3.fromRGB(8,8,8),
+ ElementBackground=Color3.fromRGB(18,18,18),ElementBackgroundHover=Color3.fromRGB(28,28,28),SecondaryElementBackground=Color3.fromRGB(14,14,14),
+ ElementStroke=Color3.fromRGB(45,45,45),SecondaryElementStroke=Color3.fromRGB(38,38,38),
+ SliderBackground=Color3.fromRGB(40,40,40),SliderProgress=Color3.fromRGB(230,230,230),SliderStroke=Color3.fromRGB(255,255,255),
+ ToggleBackground=Color3.fromRGB(22,22,22),ToggleEnabled=Color3.fromRGB(235,235,235),ToggleDisabled=Color3.fromRGB(70,70,70),
+ ToggleEnabledStroke=Color3.fromRGB(255,255,255),ToggleDisabledStroke=Color3.fromRGB(90,90,90),
+ ToggleEnabledOuterStroke=Color3.fromRGB(70,70,70),ToggleDisabledOuterStroke=Color3.fromRGB(40,40,40),
+ DropdownSelected=Color3.fromRGB(35,35,35),DropdownUnselected=Color3.fromRGB(18,18,18),
+ InputBackground=Color3.fromRGB(14,14,14),InputStroke=Color3.fromRGB(60,60,60),PlaceholderColor=Color3.fromRGB(130,130,130)}
+local cfg={Name="FHZINXX HUB",LoadingTitle="FHZINXX HUB",LoadingSubtitle="by nexus",Theme=TH,ConfigurationSaving={Enabled=false},KeySystem=false,DisableRayfieldPrompts=true,DisableBuildWarnings=true}
+local okW,W=pcall(function() return R:CreateWindow(cfg) end)
+if not okW then cfg.Theme="Default" W=R:CreateWindow(cfg) end
+local function T(t,n,cb,d)
+ return t:CreateToggle({Name=n,CurrentValue=d or false,Callback=cb})
+end
+local function L(t,n,a,b,d,cb)
+ t:CreateSlider({Name=n,Range={a,b},Increment=1,CurrentValue=d,Callback=cb})
+end
+local t1=W:CreateTab("Aimbot","crosshair")
+T(t1,"Aimbot",function(v) S.aim=v end)
+t1:CreateDropdown({Name="Alvo",Options={"Cabeca","Corpo"},CurrentOption={"Cabeca"},MultipleOptions=false,Callback=function(o)
+ local v=(type(o)=="table" and o[1]) or o
+ S.part=(v=="Corpo") and "HumanoidRootPart" or "Head"
+end})
+L(t1,"FOV",30,500,150,function(v) S.fov=v end)
+L(t1,"Forca",5,100,35,function(v) S.sm=v end)
+local t2=W:CreateTab("ESP","eye")
+T(t2,"ESP",function(v) S.esp=v end)
+T(t2,"Nome de usuario",function(v) S.nm=v end,true)
+T(t2,"Ver assassino (Murder)",function(v) S.role=v end)
+local t3=W:CreateTab("Fly","plane")
+FT=T(t3,"Fly",function(v)
+ S.fly=v
+ if not v then unfly() end
+end)
+L(t3,"Velocidade do Fly",10,120,60,function(v) S.fs=v end)
+local t4=W:CreateTab("Velocidade","zap")
+T(t4,"Velocidade",function(v)
+ S.sp=v
+ if not v then
+  local h=hum(LP.Character)
+  if h then h.WalkSpeed=16 end
+ end
+end)
+local sl=t4:CreateSlider({Name="Valor",Range={1,500},Increment=1,CurrentValue=50,Callback=function(v) S.spd=v end})
+t4:CreateInput({Name="Digitar valor",PlaceholderText="ex: 120",RemoveTextAfterFocusLost=true,Callback=function(x)
+ local n=tonumber(x)
+ if n then
+  n=math.clamp(math.floor(n),1,500)
+  S.spd=n
+  pcall(function() sl:Set(n) end)
+ end
+end})
+T(t4,"Infinity Jump",function(v) S.ij=v end)
+T(t4,"Noclip",function(v) S.nc=v end)
+T(t4,"Anti-AFK",function(v) S.afk=v end)
+local t5=W:CreateTab("Teleport","map-pin")
+local n0=names()
+S.sel=n0[1]~="(nenhum)" and n0[1] or nil
+dd=t5:CreateDropdown({Name="Jogador (usuario)",Options=n0,CurrentOption={n0[1]},MultipleOptions=false,Callback=function(o)
+ local v=(type(o)=="table" and o[1]) or o
+ S.sel=(v and v~="(nenhum)") and v or nil
+end})
+t5:CreateButton({Name="Teleportar",Callback=function() pcall(function()
+ local t=S.sel and P:FindFirstChild(S.sel)
+ local tr,mr=t and root(t.Character),root(LP.Character)
+ if tr and mr then
+  mr.CFrame=tr.CFrame*CFrame.new(0,2,3)
+ else
+  R:Notify({Title="Teleport",Content="Jogador indisponivel. Atualize a lista.",Duration=3})
+ end
+end) end})
+t5:CreateButton({Name="Atualizar jogadores",Callback=refresh})
+T(t5,"Ficar nas costas",function(v)
+ S.ride=v
+ if v then
+  R:Notify({Title="Teleport",Content="Nas costas de "..tostring(S.sel),Duration=2.5})
+  if not S.fly then pcall(function() FT:Set(true) end) end
+ end
+end)
+T(t5,"Espectar jogador",function(v)
+ S.spec=v
+ pcall(setSpectate,v,S.sel)
+ if v then
+  R:Notify({Title="Teleport",Content="Espectando "..tostring(S.sel),Duration=2.5})
+ end
+end)
+local t6=W:CreateTab("Config","settings")
+t6:CreateButton({Name="Trocar de servidor",Callback=function() pcall(hop) end})
+T(t6,"Anti-Lag / FPS Boost",function(v)
+ S.fps=v
+ pcall(setFPS,v)
+end)
+t6:CreateButton({Name="Fechar script",Callback=function() kill() end})
+
+-- BOLINHA
+local vis=true
+local orb=Instance.new("Frame",gui)
+orb.Size=UDim2.fromOffset(52,52)
+orb.Position=UDim2.new(0,12,.5,-26)
+orb.BackgroundColor3=Color3.fromRGB(20,20,20)
+Instance.new("UICorner",orb).CornerRadius=UDim.new(1,0)
+local rg=Instance.new("UIStroke",orb)
+rg.Color=Color3.new(1,1,1)
+rg.Thickness=2
+rg.Transparency=.15
+local im=Instance.new("ImageLabel",orb)
+im.Size=UDim2.fromScale(1,1)
+im.BackgroundTransparency=1
+im.ScaleType=Enum.ScaleType.Crop
+Instance.new("UICorner",im).CornerRadius=UDim.new(1,0)
+task.spawn(function()
+ local o,u=pcall(function()
+  return P:GetUserThumbnailAsync(LP.UserId,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150)
+ end)
+ if o and u then im.Image=u end
+end)
+local hit=Instance.new("TextButton",orb)
+hit.Size=UDim2.fromScale(1,1)
+hit.BackgroundTransparency=1
+hit.Text=""
+hit.ZIndex=5
+local dr,mv,s0,p0=false,false
+local function pr(i)
+ return i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1
+end
+C(hit.InputBegan:Connect(function(i)
+ if pr(i) then dr,mv,s0,p0=true,false,i.Position,orb.Position end
+end))
+C(UIS.InputChanged:Connect(function(i)
+ if dr and (i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseMovement) then
+  local d=i.Position-s0
+  if d.Magnitude>8 then mv=true end
+  if mv then orb.Position=UDim2.new(p0.X.Scale,p0.X.Offset+d.X,p0.Y.Scale,p0.Y.Offset+d.Y) end
+ end
+end))
+C(hit.InputEnded:Connect(function(i)
+ if pr(i) and dr then
+  dr=false
+  if not mv then
+   vis=not vis
+   pcall(function() R:SetVisibility(vis) end)
+  end
+ end
+end))
+kill=function()
+ for _,c in ipairs(K) do pcall(function() c:Disconnect() end) end
+ pcall(function() RS:UnbindFromRenderStep("MilkAim") end)
+ S.fly,S.nc=false,false
+ pcall(unfly)
+ pcall(restoreCollision)
+ if S.spec then pcall(setSpectate,false) end
+ if S.fps then pcall(setFPS,false) end
+ for p in pairs(E) do clr(p) end
+ pcall(function() fold:Destroy() end)
+ pcall(function() gui:Destroy() end)
+ pcall(function() R:Destroy() end)
+ G.MilkMini=nil
+end
+G.MilkMini=kill
+R:Notify({Title="FHZINXX HUB",Content="Pronto. Toque na bolinha pra abrir e fechar.",Duration=4})
